@@ -1,5 +1,7 @@
+import ast
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -9,8 +11,9 @@ from unittest.mock import Mock
 import pytest
 
 from alas_1440p.loader import AdapterFinder, check, manifest
-from alas_1440p.patching import CompatibilityError
-from conftest import ROOT, UPSTREAM
+from alas_1440p.patching import CompatibilityError, transform
+ROOT = Path(__file__).resolve().parents[1]
+UPSTREAM = Path(os.environ.get('ALAS_PLUGIN_TEST_ROOT', os.getcwd())).resolve()
 
 
 @pytest.fixture
@@ -37,6 +40,33 @@ def test_unrelated_upstream_updates_are_preserved(checkout):
     codes = check(checkout)
     assert 'UPSTREAM_NEW_FEATURE' in codes['module.device.connection'].co_names
     assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+
+
+@pytest.mark.parametrize('event_tab', [False, True])
+def test_shop_navigation_keeps_upstream_states(event_tab):
+    entry = manifest()['modules']['module.shop.ui']
+    source = (UPSTREAM / entry['path']).read_text(encoding='utf-8-sig')
+    monthly = '        switch.add_state(NAV_MONTHLY, check_button=NAV_MONTHLY)\n'
+    event = '        switch.add_state(NAV_EVENT, check_button=NAV_EVENT)\n'
+    assert source.count(monthly) == 1
+    source = source.replace(event, '')
+    if event_tab:
+        source = source.replace(monthly, monthly + event)
+    tree = transform(source, entry['operations'])
+    method = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+                  and node.name == 'shop_nav_250814')
+    states = [call.args[0].id for call in ast.walk(method) if isinstance(call, ast.Call)
+              and isinstance(call.func, ast.Attribute) and call.func.attr == 'add_state']
+    assert states == ['NAV_GENERAL', 'NAV_MONTHLY'] + (['NAV_EVENT'] if event_tab else [])
+
+
+def test_changed_shop_selector_is_rejected():
+    entry = manifest()['modules']['module.shop.ui']
+    source = (UPSTREAM / entry['path']).read_text(encoding='utf-8-sig')
+    source = source.replace("Switch('shop_nav_250814', is_selector=True",
+                            "Switch('shop_nav_250814', is_selector=False")
+    with pytest.raises(CompatibilityError, match='shop_nav_250814'):
+        transform(source, entry['operations'])
 
 
 def test_changed_backend_is_rejected_before_any_adapter_executes(checkout):

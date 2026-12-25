@@ -14,7 +14,12 @@ ASSETS = Path(__file__).resolve().parent / 'assets' / 'cn'
 # Each variant must keep the original search geometry. Do not reuse it for a
 # similarly named button with a different region after an upstream UI update.
 AREAS = {'NAV_GENERAL': (52, 436, 127, 457),
-         'CLEAR_MODE_TITLE': (960, 586, 1036, 606)}
+         'CLEAR_MODE_TITLE': (960, 586, 1036, 606),
+         'ZONE_DANGEROUS': (87, 310, 171, 322),
+         'ZONE_OBSCURE': (85, 302, 172, 322),
+         'ZONE_SAFE': (85, 301, 172, 322),
+         'ZONE_ABYSSAL': (85, 302, 171, 322),
+         'GUILD_DISPATCH_FLEET_UNFILLED': (982, 645, 1122, 670)}
 
 
 @lru_cache(maxsize=16)
@@ -86,3 +91,26 @@ def is_dock_full_popup(main):
             main.device.screenshot()
             return controls_visible()
     return False
+
+
+def guild_dispatch_unfilled(main, upstream=False):
+    """Recover the disabled dispatch label; never treat an active blue one as empty."""
+    from module.guild.assets import GUILD_DISPATCH_FLEET_UNFILLED, GUILD_DISPATCH_RECOMMEND
+    if (server.server != 'cn' or getattr(main.device, '_native_screen_size', None) != (2560, 1440)
+            or main.device.image.shape[:2] != (720, 1280)):
+        return upstream
+    button = GUILD_DISPATCH_FLEET_UNFILLED
+    timer = main.interval_timer.get(button.name)
+    if not upstream and timer is not None and not timer.reached():
+        return False
+    if not main.appear(GUILD_DISPATCH_RECOMMEND, offset=(20, 20)):
+        return False
+    if not upstream and not match_1440p(main, button, offset=(20, 20)):
+        return False
+    # Same blue/count gate used by the upstream dispatch action, negated for
+    # this disabled-state fallback. Keep its original threshold and count.
+    if main.image_color_count(button.button, color=(82, 93, 221), threshold=20, count=500):
+        return False
+    if not upstream:
+        main.interval_reset(button, interval=3)
+    return True

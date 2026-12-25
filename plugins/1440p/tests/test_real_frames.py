@@ -7,7 +7,9 @@ from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image
+import pytest
 import module.config.server as server
+import module.shop.assets as shop_assets
 from alas_1440p.recognition import match_1440p
 
 from module.shop.assets import NAV_GENERAL, NAV_MONTHLY
@@ -40,6 +42,16 @@ def test_real_general_shop_navigation():
 def test_real_monthly_shop_navigation():
     main = shop(frame('shop_monthly.png'))
     assert main.shop_nav_250814.get(main) == NAV_MONTHLY
+
+
+@pytest.mark.skipif(not hasattr(shop_assets, 'NAV_EVENT'), reason='Older shop has no event tab')
+@pytest.mark.parametrize('size', [(1280, 720), (2560, 1440)])
+def test_upstream_event_shop_navigation(size):
+    event = shop_assets.NAV_EVENT
+    with Image.open(event.file) as original:
+        main = shop(np.array(original.convert('RGB')), size=size)
+    assert main.shop_nav_250814.get(main) == event
+    assert main.shop_nav_250814.get_data(event)['click_button'] is event
 
 
 def test_shop_navigation_rejects_unrelated_page():

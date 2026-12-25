@@ -507,10 +507,11 @@
           "action": "replace",
           "path": [
             "class:ShopUI:0",
-            "function:shop_nav_250814:0"
+            "function:shop_nav_250814:0",
+            "assign:92f831b1c76f22683c72469f2f21bb15de7c9d5b9cf07da646f0e4627110ddb2:0"
           ],
-          "before": "b7e185f635ec7256f186f24d139b2bd9410ef7a895909bab7ef6237604b4edd2",
-          "source": "@cached_property\ndef shop_nav_250814(self):\n    from alas_1440p.recognition import HighResolutionSwitch\n    switch = HighResolutionSwitch('shop_nav_250814', is_selector=True, offset=(20, 20))\n    switch.add_state(NAV_GENERAL, check_button=NAV_GENERAL)\n    switch.add_state(NAV_MONTHLY, check_button=NAV_MONTHLY)\n    return switch\n"
+          "before": "76e6f5ff79cc0c8a023f351fee3b3eab12a834bfda5d0ab0192e828b48289e1d",
+          "source": "from alas_1440p.recognition import HighResolutionSwitch\nswitch = HighResolutionSwitch('shop_nav_250814', is_selector=True, offset=(20, 20))\n"
         }
       ]
     },
@@ -539,6 +540,34 @@
           ],
           "before": "5707bad8d3076fd680a525dad9fb781fc89114b5648b60090f45709c32b8441f",
           "source": "def handle_game_tips(self):\n    \"\"\"\n    Returns:\n        bool: If handled\n    \"\"\"\n    from alas_1440p.recognition import is_dock_full_popup\n    if is_dock_full_popup(self):\n        return False\n    if self.appear(GAME_TIPS, offset=(20, 20), interval=2) and self.image_color_count(\n            GAME_TIPS.button, color=(40, 40, 40), threshold=15, count=50):\n        self.device.click(GAME_TIPS)\n        return True\n    if self.appear(GAME_TIPS3, offset=(20, 20), interval=2) and self.image_color_count(\n            GAME_TIPS3.button, color=(40, 40, 40), threshold=15, count=50):\n        self.device.click(GAME_TIPS)\n        return True\n    if self.appear(GAME_TIPS4, offset=(20, 20), interval=2) and self.image_color_count(\n            GAME_TIPS4.button, color=(40, 40, 40), threshold=15, count=50):\n        self.device.click(GAME_TIPS)\n        return True\n\n    return False\n"
+        }
+      ]
+    },
+    "module.os.globe_operation": {
+      "path": "module/os/globe_operation.py",
+      "operations": [
+        {
+          "action": "replace",
+          "path": [
+            "class:GlobeOperation:0",
+            "function:get_zone_pinned:0"
+          ],
+          "before": "fa01e239a6a45d11853d5995a422d1368a5bcd0d61431f624788e8f6ab6be5d2",
+          "source": "def get_zone_pinned(self):\n    for zone in ZONE_TYPES:\n        if self.appear(zone, offset=(20, 20)):\n            for button in ASSETS_PINNED_ZONE:\n                button.load_offset(zone)\n            return zone\n    from alas_1440p.recognition import match_1440p\n    if self.is_in_globe():\n        for zone in (ZONE_DANGEROUS, ZONE_OBSCURE, ZONE_SAFE, ZONE_ABYSSAL):\n            if match_1440p(self, zone, offset=(20, 20)):\n                for button in ASSETS_PINNED_ZONE:\n                    button.load_offset(zone)\n                return zone\n    return None\n"
+        }
+      ]
+    },
+    "module.guild.operations": {
+      "path": "module/guild/operations.py",
+      "operations": [
+        {
+          "action": "replace",
+          "path": [
+            "class:GuildOperations:0",
+            "function:_guild_operations_dispatch_execute:0"
+          ],
+          "before": "ed4fb6f78899f973694a0b6c244ab152c6aefd5300a87647df3e16523fc926dc",
+          "source": "def _guild_operations_dispatch_execute(self, skip_first_screenshot=True):\n    \"\"\"\n    Executes the dispatch sequence\n\n    Pages:\n        in: page_guild, guild operation, operation dispatch preparation (GUILD_DISPATCH_RECOMMEND)\n        out: page_guild, guild operation, operation dispatch preparation (GUILD_DISPATCH_RECOMMEND)\n    \"\"\"\n    from alas_1440p.recognition import guild_dispatch_unfilled\n    dispatched = False\n    while 1:\n        if skip_first_screenshot:\n            skip_first_screenshot = False\n        else:\n            self.device.screenshot()\n\n        if guild_dispatch_unfilled(self, upstream=self.appear(GUILD_DISPATCH_FLEET_UNFILLED, offset=(20, 20), interval=3)):\n            # Don't use offset here, because GUILD_DISPATCH_FLEET_UNFILLED only has a difference in colors\n            # Use long interval because the game needs a few seconds to choose the ships\n            self.device.click(GUILD_DISPATCH_RECOMMEND)\n            continue\n        if not dispatched and self.appear(GUILD_DISPATCH_FLEET, offset=(20, 20), interval=3):\n            # GUILD_DISPATCH_FLEET and GUILD_DISPATCH_FLEET_UNFILLED has same feature but different colors\n            # check background blue for double check\n            if self.image_color_count(GUILD_DISPATCH_FLEET, color=(82, 93, 221), threshold=20, count=500):\n                self.device.click(GUILD_DISPATCH_FLEET)\n            else:\n                self.interval_clear(GUILD_DISPATCH_FLEET)\n            continue\n        if self.handle_popup_confirm('GUILD_DISPATCH'):\n            self.interval_clear(GUILD_DISPATCH_FLEET)\n            dispatched = True\n            continue\n\n        # End\n        if self.appear(GUILD_DISPATCH_IN_PROGRESS):\n            # In first dispatch, it will show GUILD_DISPATCH_IN_PROGRESS\n            logger.info('Fleet dispatched, dispatch in progress')\n            break\n        if dispatched and self.appear(GUILD_DISPATCH_FLEET, offset=(20, 20), interval=3):\n            # GUILD_DISPATCH_FLEET and GUILD_DISPATCH_FLEET_UNFILLED has same feature but different colors\n            # check background blue for double check\n            if self.image_color_count(GUILD_DISPATCH_FLEET, color=(82, 93, 221), threshold=20, count=500):\n                # In the rest of the dispatch, it will show GUILD_DISPATCH_FLEET\n                # We can't ensure that fleet has dispatched,\n                # because GUILD_DISPATCH_FLEET still shows after clicking recommend before dispatching\n                # _guild_operations_dispatch() will retry it if haven't dispatched\n                logger.info('Fleet dispatched')\n                break\n\n"
         }
       ]
     }

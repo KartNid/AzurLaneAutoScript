@@ -61,8 +61,8 @@ def _parent(tree, path):
     parent = tree
     for key in path:
         matches = dict(keyed(parent.body))
-        if key not in matches or not isinstance(matches[key], ast.ClassDef):
-            raise CompatibilityError('Upstream class changed: ' + '.'.join(path))
+        if key not in matches or not isinstance(matches[key], (ast.ClassDef, ast.FunctionDef)):
+            raise CompatibilityError('Upstream class or method changed: ' + '.'.join(path))
         parent = matches[key]
     return parent
 
@@ -98,10 +98,13 @@ def transform(source, operations, filename='<upstream>'):
         elif action == 'replace':
             if node is None or fingerprint(node) != operation['before']:
                 raise CompatibilityError('Upstream method changed; update the 1440P plugin: ' + description)
-            replacement = ast.parse(operation['source']).body[0]
+            # A local adapter import and the guarded assignment can replace a
+            # single constructor without copying the rest of the method.
+            replacement = ast.parse(operation['source'])
             first_line = min([node.lineno] + [d.lineno for d in getattr(node, 'decorator_list', [])])
             ast.increment_lineno(replacement, first_line - 1)
-            parent.body[parent.body.index(node)] = replacement
+            index = parent.body.index(node)
+            parent.body[index:index + 1] = replacement.body
         else:
             raise CompatibilityError('Unknown plugin operation: ' + action)
     return ast.fix_missing_locations(tree)
